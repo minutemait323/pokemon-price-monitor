@@ -1,0 +1,38 @@
+name: ポケカ買取価格監視
+
+on:
+  schedule:
+    - cron: "0 0,6,12,18 * * *"   # 6時間ごと (UTC) = JST 9/15/21/3時
+  workflow_dispatch:                 # 手動実行も可
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write               # CSV をリポジトリにコミットするため
+
+    steps:
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v4
+
+      - name: Python セットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 依存ライブラリをインストール
+        run: pip install -r requirements.txt
+
+      - name: 価格取得スクリプトを実行
+        env:
+          LINE_NOTIFY_TOKEN: ${{ secrets.LINE_NOTIFY_TOKEN }}
+        run: python pokemon_price_monitor.py
+
+      - name: CSVをコミット & プッシュ
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/prices_current.csv data/prices_previous.csv || true
+          git diff --cached --quiet || git commit -m "価格データ更新 $(date +'%Y-%m-%d %H:%M') JST"
+          git push
